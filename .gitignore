@@ -1,6 +1,7 @@
 # .NET derleme çıktıları
 bin/
 obj/
+artifacts/
 *.nupkg
 *.snupkg
 *.user

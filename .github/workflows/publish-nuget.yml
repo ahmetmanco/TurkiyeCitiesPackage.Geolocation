@@ -1,0 +1,52 @@
+name: Publish NuGet Package
+
+on:
+  push:
+    tags:
+      - 'v*' # Örn: v1.0.0 etiketi atıldığında otomatik yayınlar
+  workflow_dispatch: # GitHub Actions sekmesinden tek tıkla manuel yayınlama
+
+jobs:
+  publish:
+    name: Build, Test and Publish
+    runs-on: ubuntu-latest
+
+    # NuGet Trusted Publishing (OIDC) için zorunlu izinler
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore Dependencies
+        run: dotnet restore TurkiyeCitiesPackage.Geolocation.slnx
+
+      - name: Build
+        run: dotnet build TurkiyeCitiesPackage.Geolocation.slnx --configuration Release --no-restore
+
+      - name: Run Tests
+        run: dotnet test TurkiyeCitiesPackage.Geolocation.Tests/TurkiyeCitiesPackage.Geolocation.Tests.csproj --configuration Release --no-build
+
+      - name: Pack NuGet Package
+        run: dotnet pack TurkiyeCitiesPackage.Geolocation/TurkiyeCitiesPackage.Geolocation.csproj --configuration Release --no-build --output ./nupkg
+
+      # NuGet Trusted Publishing ile geçici kimlik doğrulama (API key saklamaya gerek yok)
+      - name: NuGet Login
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: Ahmetmanco
+
+      - name: Push to NuGet.org
+        run: |
+          dotnet nuget push ./nupkg/*.nupkg \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

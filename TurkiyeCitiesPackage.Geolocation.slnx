@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/tools/">
+    <Project Path="tools/BoundaryDataGenerator/BoundaryDataGenerator.csproj" />
+  </Folder>
+  <Project Path="TurkiyeCitiesPackage.Geolocation.Tests/TurkiyeCitiesPackage.Geolocation.Tests.csproj" />
+  <Project Path="TurkiyeCitiesPackage.Geolocation/TurkiyeCitiesPackage.Geolocation.csproj" />
+</Solution>

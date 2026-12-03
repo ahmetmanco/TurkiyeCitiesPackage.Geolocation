@@ -1,0 +1,58 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+	<GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- NuGet paket bilgileri -->
+    <PackageId>TurkiyeCitiesPackage.Geolocation</PackageId>
+    <Version>0.1.0-preview.1</Version>
+    <Authors>Ahmet</Authors>
+    <Description>Koordinatlardan Türkiye il/ilçe/mahalle çözümleyen ASP.NET Core kütüphanesi. TurkiyeCitiesPackage ile çalışır.</Description>
+    <PackageTags>turkey;turkiye;geolocation;reverse-geocoding;il;ilce;mahalle;address</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/ahmetmanco/TurkiyeCitiesPackage.Geolocation</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+
+	<!-- SourceLink ve sembol paketi -->
+	<PublishRepositoryUrl>true</PublishRepositoryUrl>
+	<EmbedUntrackedSources>true</EmbedUntrackedSources>
+	<IncludeSymbols>true</IncludeSymbols>
+	<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+	  
+  </PropertyGroup>
+
+  <ItemGroup>
+  	<PackageReference Include="TurkiyeCitiesPackage" Version="2.0.0" />
+  </ItemGroup>
+
+  <!--
+    Doğrulama endpoint'leri ve [RequireVerifiedLocation] filtresi için ASP.NET Core gerekir.
+    Microsoft.Extensions.Http / Caching / DI paketleri bu framework ile birlikte gelir.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Gömülü veri ve istemci betiği: ek dosya kopyalamaya gerek kalmadan paketle birlikte gelir. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Data\district-boundaries.json.gz" LogicalName="TurkiyeCitiesPackage.Geolocation.Data.district-boundaries.json.gz" />
+    <EmbeddedResource Include="Client\turkiye-geolocation.js" LogicalName="TurkiyeCitiesPackage.Geolocation.Client.turkiye-geolocation.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Condition="Exists('..\THIRD-PARTY-NOTICES.md')" />
+  </ItemGroup>
+
+  <!-- Testler ve veri üretici araç internal tiplere erişebilsin. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="TurkiyeCitiesPackage.Geolocation.Tests" />
+    <InternalsVisibleTo Include="BoundaryDataGenerator" />
+  </ItemGroup>
+
+
+</Project>

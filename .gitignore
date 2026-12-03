@@ -1,0 +1,11 @@
+# .NET derleme çıktıları
+bin/
+obj/
+*.nupkg
+*.snupkg
+*.user
+*.suo
+.vs/
+.vscode/
+TestResults/
+coverage*.xml

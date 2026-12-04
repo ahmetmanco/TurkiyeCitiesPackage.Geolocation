@@ -52,11 +52,32 @@ public static class ServiceCollectionExtensions
                 })
                 .RemoveAllLoggers();
 
-            services.Replace(ServiceDescriptor.Transient<IGeoProvider>(sp =>
+            if (options.IsHybridModeEnabled)
             {
-                var factory = sp.GetRequiredService<IHttpClientFactory>();
-                return new NominatimGeoProvider(factory.CreateClient(NominatimHttpClientName));
-            }));
+                services.TryAddSingleton<PolygonGeoProvider>();
+
+                // Hibrit sağlayıcı bellek içi koordinat ızgarası önbelleğini koruması için singleton kaydedilir;
+                // her zenginleştirme çağrısında IHttpClientFactory üzerinden taze Nominatim istemcisi üretilir.
+                services.Replace(ServiceDescriptor.Singleton<IGeoProvider>(sp =>
+                {
+                    var primary = sp.GetRequiredService<PolygonGeoProvider>();
+                    var factory = sp.GetRequiredService<IHttpClientFactory>();
+                    return new HybridGeoProvider(
+                        primary,
+                        () => new NominatimGeoProvider(factory.CreateClient(NominatimHttpClientName)),
+                        options.NeighborhoodEnrichmentTimeout,
+                        options.NeighborhoodCacheDuration,
+                        sp.GetService<TimeProvider>());
+                }));
+            }
+            else
+            {
+                services.Replace(ServiceDescriptor.Transient<IGeoProvider>(sp =>
+                {
+                    var factory = sp.GetRequiredService<IHttpClientFactory>();
+                    return new NominatimGeoProvider(factory.CreateClient(NominatimHttpClientName));
+                }));
+            }
         }
         else
         {

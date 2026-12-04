@@ -8,7 +8,7 @@
 
     <!-- NuGet paket bilgileri -->
     <PackageId>TurkiyeCitiesPackage.Geolocation</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Ahmet</Authors>
     <Description>Koordinatlardan Türkiye il/ilçe/mahalle çözümleyen ASP.NET Core kütüphanesi. TurkiyeCitiesPackage ile çalışır.</Description>
     <PackageTags>turkey;turkiye;geolocation;reverse-geocoding;il;ilce;mahalle;address</PackageTags>

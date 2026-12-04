@@ -34,6 +34,43 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddTurkiyeGeolocation_WithHybridNominatim_UsesHybridGeoProviderAsSingleton()
+    {
+        var services = new ServiceCollection();
+        services.AddTurkiyeGeolocation(o => o.UseHybridNominatim(ValidUserAgent));
+        using var provider = services.BuildServiceProvider();
+
+        var first = provider.GetRequiredService<IGeoProvider>();
+        var second = provider.GetRequiredService<IGeoProvider>();
+
+        Assert.IsType<HybridGeoProvider>(first);
+        Assert.Same(first, second);
+        Assert.IsType<LocationResolver>(provider.GetRequiredService<ILocationResolver>());
+    }
+
+    [Fact]
+    public void AddTurkiyeGeolocation_Throws_ForInvalidHybridEnrichmentTimeout()
+    {
+        var services = new ServiceCollection();
+
+        Assert.Throws<ArgumentException>(() =>
+            services.AddTurkiyeGeolocation(o => o.UseHybridNominatim(
+                ValidUserAgent,
+                enrichmentTimeout: TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void AddTurkiyeGeolocation_Throws_ForNegativeHybridCacheDuration()
+    {
+        var services = new ServiceCollection();
+
+        Assert.Throws<ArgumentException>(() =>
+            services.AddTurkiyeGeolocation(o => o.UseHybridNominatim(
+                ValidUserAgent,
+                cacheDuration: TimeSpan.FromSeconds(-1))));
+    }
+
+    [Fact]
     public void AddTurkiyeGeolocation_RegistersCityServicesAsSingleton()
     {
         var services = new ServiceCollection();

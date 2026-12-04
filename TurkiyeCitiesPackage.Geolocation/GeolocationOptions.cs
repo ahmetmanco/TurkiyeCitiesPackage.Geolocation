@@ -27,6 +27,25 @@ public sealed class GeolocationOptions
     /// <summary>Nominatim isteği zaman aşımı. Varsayılan 10 saniye.</summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Hibrit mod etkin mi?
+    /// <see cref="UseHybridNominatim"/> çağrıldığında il/ilçe çevrimdışı gömülü poligonlarla çözülür,
+    /// mahalle/köy bilgisi ise kısa zaman aşımı ve bellek önbelleğiyle Nominatim'den zenginleştirilir.
+    /// </summary>
+    public bool IsHybridModeEnabled { get; private set; }
+
+    /// <summary>
+    /// Hibrit modda mahalle zenginleştirmesi için üst zaman aşımı.
+    /// Aşılırsa çevrimdışı il/ilçe sonucu döndürülür. Varsayılan: 3 saniye.
+    /// </summary>
+    public TimeSpan NeighborhoodEnrichmentTimeout { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Hibrit modda yakın koordinatlar (~110 m ızgara) için bellek önbelleği süresi.
+    /// <see cref="TimeSpan.Zero"/> verilirse önbellekleme kapatılır. Varsayılan: 30 dakika.
+    /// </summary>
+    public TimeSpan NeighborhoodCacheDuration { get; set; } = TimeSpan.FromMinutes(30);
+
     // --- Doğrulama toleransları ve sürekli kontrol ayarları ------------------
 
     /// <summary>
@@ -75,10 +94,44 @@ public sealed class GeolocationOptions
         bool enableVerificationFallback = false)
     {
         IsNominatimConfigured = true;
+        IsHybridModeEnabled = false;
         NominatimUserAgent = userAgent;
         EnableNominatimFallback = enableVerificationFallback;
         if (!string.IsNullOrWhiteSpace(baseUrl))
             NominatimBaseUrl = baseUrl;
+        return this;
+    }
+
+    /// <summary>
+    /// Hibrit modu etkinleştirir: il ve ilçe her zaman çevrimdışı gömülü sınır poligonlarıyla
+    /// (&lt;1 ms, ağ bağımsız) çözülür; mahalle/köy bilgisi ise kısa zaman aşımı ve bellek önbelleğiyle
+    /// Nominatim'den zenginleştirilir. Nominatim yanıt vermezse, hız sınırına takılırsa veya internet
+    /// yoksa il ve ilçe sonucu etkilenmez.
+    /// </summary>
+    /// <param name="userAgent">Uygulamanı tanıtan User-Agent, örn. <c>MyApp/1.0 (contact@example.com)</c>.</param>
+    /// <param name="baseUrl">Kendi Nominatim sunucun varsa adresi.</param>
+    /// <param name="enrichmentTimeout">Mahalle zenginleştirme üst zaman aşımı (varsayılan: 3 sn).</param>
+    /// <param name="cacheDuration">Yakın koordinatlar için önbellek süresi (varsayılan: 30 dk).</param>
+    /// <param name="enableVerificationFallback">
+    /// Sınır verisi bulunmayan nadir ilçelerde doğrulama için Nominatim'e düşülsün mü?
+    /// </param>
+    public GeolocationOptions UseHybridNominatim(
+        string userAgent,
+        string? baseUrl = null,
+        TimeSpan? enrichmentTimeout = null,
+        TimeSpan? cacheDuration = null,
+        bool enableVerificationFallback = false)
+    {
+        IsNominatimConfigured = true;
+        IsHybridModeEnabled = true;
+        NominatimUserAgent = userAgent;
+        EnableNominatimFallback = enableVerificationFallback;
+        if (!string.IsNullOrWhiteSpace(baseUrl))
+            NominatimBaseUrl = baseUrl;
+        if (enrichmentTimeout.HasValue)
+            NeighborhoodEnrichmentTimeout = enrichmentTimeout.Value;
+        if (cacheDuration.HasValue)
+            NeighborhoodCacheDuration = cacheDuration.Value;
         return this;
     }
 
@@ -118,6 +171,15 @@ public sealed class GeolocationOptions
 
             if (RequestTimeout <= TimeSpan.Zero)
                 throw new ArgumentException("RequestTimeout sıfırdan büyük olmalı.", nameof(RequestTimeout));
+
+            if (IsHybridModeEnabled)
+            {
+                if (NeighborhoodEnrichmentTimeout <= TimeSpan.Zero)
+                    throw new ArgumentException("NeighborhoodEnrichmentTimeout sıfırdan büyük olmalı.", nameof(NeighborhoodEnrichmentTimeout));
+
+                if (NeighborhoodCacheDuration < TimeSpan.Zero)
+                    throw new ArgumentException("NeighborhoodCacheDuration negatif olamaz.", nameof(NeighborhoodCacheDuration));
+            }
         }
     }
 

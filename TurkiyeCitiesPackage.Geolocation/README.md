@@ -14,6 +14,7 @@
   - `[RequireVerifiedLocation]` (MVC/API Controller) ve `.RequireVerifiedLocation()` (Minimal API): Güncel konum doğrulaması olmayan veya süresi dolan istekleri `403 Forbidden` ile reddeder.
   - `app.MapTurkiyeGeolocationEndpoints()`: `POST /api/location/verify`, `GET /api/location/status` ve gömülü `GET /api/location/client.js` endpoint'lerini tek satırda ekler.
 - **Hazır Frontend Yardımcısı (`client.js`):** Giriş esnasında bilgilendirici pop-up gösterir, kullanıcı onayından sonra belirli aralıklarla arka planda sürekli konum doğrulaması yapar.
+- **Hibrit Mod — Çevrimdışı İl/İlçe + Önbellekli Mahalle (`UseHybridNominatim`):** Adres otomatik doldurma senaryolarında il ve ilçe her zaman çevrimdışı gömülü sınır poligonlarıyla (<1 ms) garantili çözülür; mahalle/köy bilgisi ise kısa zaman aşımı ve ~110 m koordinat ızgarası önbelleğiyle Nominatim'den zenginleştirilir. Nominatim hız sınırına (429) takılırsa veya erişilemezse il ve ilçe sonucu etkilenmez.
 - **İsteğe Bağlı Nominatim Desteği:** Mahalle düzeyi veya sınır verisi olmayan nadir ilçeler için OpenStreetMap Nominatim sağlayıcısı (`UseNominatim`) isteğe bağlı olarak etkinleştirilebilir.
 - **Gizlilik Odaklı:** `GeoCoordinate.ToString()` koordinatları maskeler, Nominatim istemcisinde URL logları kapatılır ve doğrulama kayıtlarında (`LocationVerification`) ham enlem/boylam saklanmaz.
 
@@ -171,7 +172,37 @@ builder.Services.AddSingleton<ILocationVerificationStore, RedisLocationVerificat
 builder.Services.AddTurkiyeGeolocation();
 ```
 
-### İsteğe Bağlı Nominatim Kullanımı
+### Hibrit Mod: Adres Otomatik Doldurma (`UseHybridNominatim`)
+
+"Konumumu Bul" gibi formlarda **il ve ilçenin her koşulda garantili dolmasını**, mümkün olduğunda da **mahalle/köy bilgisinin otomatik seçilmesini** istiyorsanız `UseHybridNominatim` kullanın:
+
+```csharp
+builder.Services.AddTurkiyeGeolocation(options =>
+{
+    options.UseHybridNominatim(
+        userAgent: "AdresUygulamasi/1.0 (iletisim@ornekkurum.org)",
+        enrichmentTimeout: TimeSpan.FromSeconds(3), // 3 sn içinde yanıt gelmezse çevrimdışı il/ilçe döner
+        cacheDuration: TimeSpan.FromMinutes(30));   // Yakın koordinatlar (~110 m) önbellekten karşılanır
+});
+```
+
+`ILocationResolver.ResolveAsync` çağrıldığında:
+1. Önce çevrimdışı gömülü sınır poligonlarıyla **İl** ve **İlçe** bulunur (ağ bağımsız, <1 ms).
+2. Mahalle/köy bilgisi için önce bellek önbelleğine (~110 m ızgara) bakılır; yoksa kısa zaman aşımıyla Nominatim sorgulanır ve `ResolvedLocation.DetectedNeighborhood` doldurulur.
+3. Nominatim hız sınırına (HTTP 429) takılırsa, zaman aşımına uğrarsa veya internet yoksa **hata fırlatılmaz**; İl, İlçe ve ilçenin tüm mahalle listesi (`ResolvedLocation.Neighborhoods`) sorunsuz döner.
+
+```csharp
+var result = await resolver.ResolveAsync(new GeoCoordinate(41.0422, 29.0083));
+if (result.IsSuccess)
+{
+    var city = result.Location!.City;                         // İstanbul
+    var district = result.Location.District;                  // Beşiktaş
+    var neighborhood = result.Location.DetectedNeighborhood;  // Sinanpaşa Mah. (veya null)
+    var allNeighborhoods = result.Location.Neighborhoods;     // Dropdown için ilçenin tüm mahalleleri
+}
+```
+
+### İsteğe Bağlı Yalnızca Nominatim Kullanımı (`UseNominatim`)
 
 Nominatim yalnızca mahalle çözümlemesi veya gömülü sınır verisinde olmayan nadir ilçeler için yedek (fallback) gerekiyorsa açılmalıdır:
 

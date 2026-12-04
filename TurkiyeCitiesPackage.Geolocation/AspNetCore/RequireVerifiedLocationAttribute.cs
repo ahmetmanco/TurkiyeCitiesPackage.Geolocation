@@ -170,7 +170,7 @@ internal static class VerifiedLocationGuard
                 "Konum bilginiz güncel değil. Lütfen konum doğrulamasını yenileyin.");
         }
 
-        // Güncel atama kontrolü: kullanıcının sandık/ilçe ataması değiştiyse eski doğrulama geçersizdir.
+        // Güncel atama kontrolü: kullanıcının il/ilçe ataması değiştiyse eski doğrulama geçersizdir.
         if (assignedProvider is not null)
         {
             var currentAssigned = await assignedProvider.GetAssignedLocationAsync(httpContext.User, ct)

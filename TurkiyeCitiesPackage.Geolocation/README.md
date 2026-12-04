@@ -1,8 +1,8 @@
 ﻿# TurkiyeCitiesPackage.Geolocation
 
-`TurkiyeCitiesPackage` ile birlikte çalışan, **il ve ilçe düzeyinde çevrimdışı konum doğrulama** ve ASP.NET Core sürekli doğrulama entegrasyonu sağlayan .NET 10 kütüphanesi.
+`TurkiyeCitiesPackage` ile birlikte çalışan, **il ve ilçe düzeyinde çevrimdışı konum doğrulama**, **hibrit adres çözümleme** ve ASP.NET Core sürekli doğrulama entegrasyonu sağlayan .NET 10 kütüphanesi.
 
-Özellikle görevli/personel ataması bulunan uygulamalarda (ör. seçim sisteminde sandık görevlisinin yalnızca atandığı ilçeden oy girişi yapabilmesi) cihaz konumunun sunucudaki il/ilçe atamasıyla tutarlılığını kontrol etmek için tasarlanmıştır.
+Özellikle bölge/personel ataması bulunan uygulamalarda (ör. saha personelinin veya teslimat/denetim ekibinin yalnızca atandığı ilçeden işlem yapabilmesi) cihaz konumunun sunucudaki il/ilçe atamasıyla tutarlılığını kontrol etmek ve adres formlarını konumdan otomatik doldurmak için tasarlanmıştır.
 
 ---
 
@@ -18,7 +18,7 @@
 - **İsteğe Bağlı Nominatim Desteği:** Mahalle düzeyi veya sınır verisi olmayan nadir ilçeler için OpenStreetMap Nominatim sağlayıcısı (`UseNominatim`) isteğe bağlı olarak etkinleştirilebilir.
 - **Gizlilik Odaklı:** `GeoCoordinate.ToString()` koordinatları maskeler, Nominatim istemcisinde URL logları kapatılır ve doğrulama kayıtlarında (`LocationVerification`) ham enlem/boylam saklanmaz.
 
-> **Güvenlik Notu:** GPS koordinatları istemciden geldiği için teknik olarak sahte GPS uygulamalarıyla manipüle edilebilir. Bu paket **tutarlılık kontrolü** sağlar; asıl güvence, kritik işlemlerde (ör. oy girişi) il ve ilçe bilgisinin **istemciden hiç alınmayıp sunucu tarafındaki görevli atamasından okunmasıdır**.
+> **Güvenlik Notu:** GPS koordinatları istemciden geldiği için teknik olarak sahte GPS uygulamalarıyla manipüle edilebilir. Bu paket **tutarlılık kontrolü** sağlar; asıl güvence, kritik işlemlerde il ve ilçe bilgisinin **istemciden hiç alınmayıp sunucu tarafındaki personel atamasından okunmasıdır**.
 
 ---
 
@@ -36,18 +36,18 @@ dotnet add package TurkiyeCitiesPackage.Geolocation
 
 ### 1. Kullanıcının Atandığı İl/İlçeyi Sağlayın
 
-`IUserAssignedLocationProvider` arayüzünü uygulayarak giriş yapmış kullanıcının (ör. sandık görevlisinin) hangi il ve ilçeye atandığını sunucudaki kaydınızdan döndürün:
+`IUserAssignedLocationProvider` arayüzünü uygulayarak giriş yapmış kullanıcının (ör. saha personelinin) hangi il ve ilçeye atandığını sunucudaki kaydınızdan döndürün:
 
 ```csharp
 using System.Security.Claims;
 using TurkiyeCitiesPackage.Geolocation.Abstractions;
 using TurkiyeCitiesPackage.Geolocation.Verification;
 
-public sealed class BallotOfficerLocationProvider : IUserAssignedLocationProvider
+public sealed class FieldStaffLocationProvider : IUserAssignedLocationProvider
 {
-    private readonly IBallotAssignmentRepository _assignments;
+    private readonly IStaffAssignmentRepository _assignments;
 
-    public BallotOfficerLocationProvider(IBallotAssignmentRepository assignments)
+    public FieldStaffLocationProvider(IStaffAssignmentRepository assignments)
         => _assignments = assignments;
 
     public async Task<AssignedLocation?> GetAssignedLocationAsync(
@@ -58,7 +58,7 @@ public sealed class BallotOfficerLocationProvider : IUserAssignedLocationProvide
         if (userId is null)
             return null;
 
-        // Veritabanından sandık görevlisinin atandığı TurkiyeCitiesPackage CityId & DistrictId değerlerini oku
+        // Veritabanından personelin atandığı TurkiyeCitiesPackage CityId & DistrictId değerlerini oku
         var assignment = await _assignments.GetByUserIdAsync(userId, cancellationToken);
         return assignment is null
             ? null
@@ -87,8 +87,8 @@ builder.Services.AddTurkiyeGeolocation(options =>
     options.AllowInconclusive = false;                      // Sadece kesin Match kabul edilsin
 });
 
-// 2. Görevli atama sağlayıcısını kaydet
-builder.Services.AddAssignedLocationProvider<BallotOfficerLocationProvider>();
+// 2. Personel atama sağlayıcısını kaydet
+builder.Services.AddAssignedLocationProvider<FieldStaffLocationProvider>();
 
 var app = builder.Build();
 
@@ -107,7 +107,7 @@ app.Run();
 
 ### 3. Kritik İşlemleri `[RequireVerifiedLocation]` ile Koruyun
 
-Oy girişi gibi işlemlerde **istemciden il/ilçe parametresi almayın**. Doğrulanmış atamayı doğrudan `HttpContext.GetVerifiedLocation()` üzerinden okuyun:
+Saha raporu veya teslimat kaydı gibi işlemlerde **istemciden il/ilçe parametresi almayın**. Doğrulanmış atamayı doğrudan `HttpContext.GetVerifiedLocation()` üzerinden okuyun:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
@@ -115,21 +115,21 @@ using Microsoft.AspNetCore.Mvc;
 using TurkiyeCitiesPackage.Geolocation.AspNetCore;
 
 [ApiController]
-[Route("api/votes")]
+[Route("api/reports")]
 [Authorize]
-public sealed class VoteEntryController : ControllerBase
+public sealed class FieldReportController : ControllerBase
 {
     [HttpPost]
     [RequireVerifiedLocation] // Konum doğrulanmadıysa, süresi dolduysa veya başka ilçedeyse 403 döner
-    public async Task<IActionResult> SubmitVote([FromBody] SubmitVoteDto dto)
+    public async Task<IActionResult> SubmitReport([FromBody] SubmitReportDto dto)
     {
         // İl ve ilçe bilgisi istemciden DEĞİL, sunucu tarafındaki doğrulanmış atamadan alınır!
         var verified = HttpContext.GetVerifiedLocation()!;
         int cityId = verified.Expected.CityId;
         int districtId = verified.Expected.DistrictId;
 
-        // dto içinde cityId / districtId alanı yoktur; görevli değiştiremez.
-        // await _voteService.SaveAsync(cityId, districtId, dto.BallotBoxNo, dto.Counts);
+        // dto içinde cityId / districtId alanı yoktur; istemci değiştiremez.
+        // await _reportService.SaveAsync(cityId, districtId, dto.Note);
 
         return Ok(new { cityId, districtId, saved = true });
     }
@@ -139,7 +139,7 @@ public sealed class VoteEntryController : ControllerBase
 Minimal API kullanıyorsanız:
 
 ```csharp
-app.MapPost("/api/votes", (SubmitVoteDto dto, HttpContext http) =>
+app.MapPost("/api/reports", (SubmitReportDto dto, HttpContext http) =>
 {
     var verified = http.GetVerifiedLocation()!;
     return Results.Ok(new { verified.Expected.CityId, verified.Expected.DistrictId });
@@ -210,7 +210,7 @@ Nominatim yalnızca mahalle çözümlemesi veya gömülü sınır verisinde olma
 builder.Services.AddTurkiyeGeolocation(options =>
 {
     options.UseNominatim(
-        userAgent: "SecimSistemi/1.0 (iletisim@ornekkurum.org)",
+        userAgent: "SahaUygulamasi/1.0 (iletisim@ornekkurum.org)",
         enableVerificationFallback: true);
 });
 ```
@@ -237,7 +237,7 @@ builder.Services.AddTurkiyeGeolocation(options =>
 </div>
 
 <p id="locationBadge">Konum doğrulanıyor...</p>
-<button id="submitVoteBtn" disabled>Oy Sonucunu Kaydet</button>
+<button id="submitReportBtn" disabled>Kaydı Gönder</button>
 
 <script src="/api/location/client.js"></script>
 <script>
@@ -245,16 +245,16 @@ builder.Services.AddTurkiyeGeolocation(options =>
         verifyUrl: "/api/location/verify",
         intervalMs: 120000, // 2 dakikada bir sürekli doğrula (sunucu süresi: 5 dk)
         showConsentPopup: true,
-        popupTitle: "Sandık Konum Doğrulaması",
+        popupTitle: "Konum Doğrulaması",
         popupMessage:
-            "Oy girişi yapabilmeniz için atandığınız ilçede bulunduğunuzun doğrulanması gerekmektedir. " +
+            "İşlem yapabilmeniz için atandığınız ilçede bulunduğunuzun doğrulanması gerekmektedir. " +
             "Ham konum bilginiz saklanmaz.",
         onStatusChange: (res) => {
             document.getElementById("cityName").value = res.assignedCityName;
             document.getElementById("districtName").value = res.assignedDistrictName;
 
             const badge = document.getElementById("locationBadge");
-            const btn = document.getElementById("submitVoteBtn");
+            const btn = document.getElementById("submitReportBtn");
 
             if (res.isVerified) {
                 badge.textContent = `Konum doğrulandı: ${res.assignedCityName} / ${res.assignedDistrictName}`;
@@ -266,7 +266,7 @@ builder.Services.AddTurkiyeGeolocation(options =>
         },
         onError: (err) => {
             document.getElementById("locationBadge").textContent = "Konum hatası: " + err.message;
-            document.getElementById("submitVoteBtn").disabled = true;
+            document.getElementById("submitReportBtn").disabled = true;
         }
     });
 

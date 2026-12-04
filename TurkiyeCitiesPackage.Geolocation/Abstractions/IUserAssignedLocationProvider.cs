@@ -4,7 +4,7 @@ using TurkiyeCitiesPackage.Geolocation.Verification;
 namespace TurkiyeCitiesPackage.Geolocation.Abstractions;
 
 /// <summary>
-/// Giriş yapmış kullanıcının (ör. sandık görevlisinin) sunucu tarafında atandığı
+/// Giriş yapmış kullanıcının (ör. saha personelinin) sunucu tarafında atandığı
 /// il ve ilçe kimliklerini döndüren uygulama sözleşmesi.
 /// </summary>
 /// <remarks>

@@ -324,6 +324,20 @@ Filtre isteği reddettiğinde `ProblemDetails` içinde `code` alanı döner:
 
 ---
 
+## Katman ve Dosya Haritası
+
+| Katman | Sorumluluk | Temel Dosyalar |
+|---|---|---|
+| **Soyutlamalar** | DI sözleşmeleri ve genişletme noktaları | `Abstractions/ILocationVerifier.cs`, `Abstractions/ILocationResolver.cs`, `Abstractions/IGeoProvider.cs`, `Abstractions/ILocationVerificationStore.cs`, `Abstractions/IUserAssignedLocationProvider.cs` |
+| **Doğrulama** | İl/ilçe tutarlılık kararı, sınır toleransı, oturum deposu | `Verification/LocationVerifier.cs`, `Verification/LocationVerificationModels.cs`, `Verification/MemoryLocationVerificationStore.cs` |
+| **Çevrimdışı Sınırlar** | Gömülü GeoJSON poligonları, nokta-içinde ve sınıra-uzaklık | `Boundaries/BoundaryGeometry.cs`, `Boundaries/DistrictBoundaryIndex.cs`, `Data/district-boundaries.json.gz` |
+| **Sağlayıcılar** | Çevrimdışı poligon ve isteğe bağlı Nominatim | `Providers/PolygonGeoProvider.cs`, `Providers/NominatimGeoProvider.cs`, `Providers/NominatimResponseParser.cs` |
+| **ASP.NET Core** | Filtre, endpoint'ler ve `HttpContext` uzantısı | `AspNetCore/RequireVerifiedLocationAttribute.cs`, `AspNetCore/GeolocationEndpointRouteBuilderExtensions.cs`, `AspNetCore/VerifiedLocationHttpContextExtensions.cs` |
+| **İstemci & DI** | Tarayıcı pop-up/sürekli doğrulama, ayarlar ve kayıt | `Client/turkiye-geolocation.js`, `GeolocationOptions.cs`, `ServiceCollectionExtensions.cs` |
+| **Metin & Modeller** | Türkçe karakter/ad eşleştirme ve maskeli koordinat | `Text/TurkishTextNormalizer.cs`, `Text/DistrictNameMatcher.cs`, `Models/GeoCoordinate.cs` |
+
+---
+
 ## Lisans ve Veri Atfı
 
 - Kütüphane kodu **MIT** lisanslıdır.
